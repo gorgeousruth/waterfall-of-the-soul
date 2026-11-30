@@ -1,0 +1,2728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>The Waterfall of the Soul</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        body {
+            background: #0d1611;
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 100vh;
+            height: 100dvh;
+            padding: calc(env(safe-area-inset-top, 0px) + 12px) 10px calc(env(safe-area-inset-bottom, 0px) + 12px);
+            overflow: hidden;
+            transition: background 1.5s ease;
+            user-select: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .controls-top {
+            position: relative;
+            z-index: 20;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            max-width: calc(100vw - 16px);
+            background: rgba(12, 18, 24, 0.58);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            padding: 5px 8px;
+            border-radius: 24px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+        .audio-btn, .water-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #fff;
+            padding: 6px 13px;
+            border-radius: 18px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.25s ease;
+            white-space: nowrap;
+        }
+        .audio-btn:hover, .water-btn:hover { background: rgba(255, 255, 255, 0.24); }
+        .water-btn.active {
+            background: rgba(91, 192, 235, 0.28);
+            border-color: rgba(145, 224, 255, 0.55);
+            color: #d8f4ff;
+        }
+        .music-select {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.92);
+            font-family: inherit;
+            font-size: 12px;
+            padding: 5px 8px;
+            border-radius: 14px;
+            cursor: pointer;
+            outline: none;
+            max-width: 195px;
+        }
+        .music-select option {
+            background: #161a22;
+            color: #f0f2f5;
+        }
+        .file-btn {
+            display: none;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: rgba(255, 255, 255, 0.88);
+            padding: 5px 10px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.25s ease;
+        }
+        .file-btn.visible { display: inline-block; }
+        .file-btn:hover { background: rgba(255, 255, 255, 0.22); }
+        .book-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .book-container {
+            width: min(500px, max(380px, 38vw), calc(100vw - 36px));
+            height: min(650px, max(520px, 68vh), calc(100dvh - 150px));
+            background: rgba(14, 26, 21, 0.9);
+            background-image: radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.06), transparent 68%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 16px;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            z-index: 10;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: clamp(32px, 4.4vh, 52px) clamp(26px, 3.6vw, 48px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: background-color 1.2s ease, color 1.2s ease, box-shadow 1.2s ease, border-color 1.2s ease, transform 0.35s ease;
+            user-select: text;
+            perspective: 1200px;
+            overflow: hidden;
+            pointer-events: auto;
+            --glow-color: rgba(140, 255, 200, 0.65);
+            --glow-soft: rgba(140, 255, 200, 0.25);
+        }
+        .book-container::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
+            transform: translateX(-120%);
+            pointer-events: none;
+            z-index: 3;
+        }
+        .book-container.turning::after {
+            animation: pageShimmerSweep 0.65s ease-out forwards;
+        }
+        @keyframes pageShimmerSweep {
+            0% { transform: translateX(-120%); opacity: 0.9; }
+            100% { transform: translateX(120%); opacity: 0; }
+        }
+        .page-stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            flex: 1;
+            min-height: 0;
+            transform-style: preserve-3d;
+        }
+        .page {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            opacity: 0;
+            backface-visibility: hidden;
+            pointer-events: none;
+        }
+        .page.active {
+            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 2;
+        }
+        .page.enter-next {
+            display: flex;
+            animation: pageEnterNext 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .page.exit-next {
+            display: flex;
+            z-index: 1;
+            animation: pageExitNext 0.36s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        .page.enter-prev {
+            display: flex;
+            animation: pageEnterPrev 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .page.exit-prev {
+            display: flex;
+            z-index: 1;
+            animation: pageExitPrev 0.36s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        @keyframes pageEnterNext {
+            from { opacity: 0; transform: translateX(42px) rotateY(10deg) scale(0.96); filter: blur(3px); }
+            to   { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: blur(0); }
+        }
+        @keyframes pageExitNext {
+            from { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: blur(0); }
+            to   { opacity: 0; transform: translateX(-42px) rotateY(-10deg) scale(0.96); filter: blur(3px); }
+        }
+        @keyframes pageEnterPrev {
+            from { opacity: 0; transform: translateX(-42px) rotateY(-10deg) scale(0.96); filter: blur(3px); }
+            to   { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: blur(0); }
+        }
+        @keyframes pageExitPrev {
+            from { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: blur(0); }
+            to   { opacity: 0; transform: translateX(42px) rotateY(10deg) scale(0.96); filter: blur(3px); }
+        }
+        @keyframes phraseGlow {
+            0%, 100% {
+                text-shadow: 0 0 8px var(--glow-color), 0 0 18px var(--glow-soft);
+            }
+            50% {
+                text-shadow: 0 0 12px var(--glow-color), 0 0 26px var(--glow-soft), 0 1px 0 rgba(255, 255, 255, 0.22);
+            }
+        }
+        @keyframes titleFloat {
+            0%, 100% {
+                transform: translateY(0px);
+                text-shadow: 0 0 10px var(--glow-color), 0 0 22px var(--glow-soft);
+            }
+            50% {
+                transform: translateY(-2.5px);
+                text-shadow: 0 0 15px var(--glow-color), 0 0 32px var(--glow-soft);
+            }
+        }
+        .poem-body {
+            display: block;
+            width: 100%;
+            white-space: pre-wrap;
+            text-align: left;
+            animation: phraseGlow 4.4s ease-in-out infinite;
+        }
+        .poem-phrase {
+            display: inline;
+            border-radius: 4px;
+            transition: color 0.22s ease, text-shadow 0.25s ease;
+        }
+        .poem-phrase:hover {
+            color: #ffffff;
+            text-shadow: 0 0 10px var(--glow-color), 0 0 24px var(--glow-color);
+        }
+        .luminous-word {
+            display: inline;
+            cursor: pointer;
+            transition: color 0.16s ease, text-shadow 0.2s ease;
+        }
+        .luminous-word:hover,
+        .luminous-word.lit {
+            color: #ffffff;
+            text-shadow: 0 0 8px #ffffff, 0 0 18px #ffffff, 0 0 30px var(--glow-color);
+        }
+        .title-layout {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        .title-layout h1 {
+            font-size: clamp(26px, 2.4vw, 34px);
+            font-weight: 300;
+            letter-spacing: 2.5px;
+            margin-bottom: 22px;
+            line-height: 1.4;
+            animation: titleFloat 4.2s ease-in-out infinite;
+        }
+        .title-layout h2 {
+            font-size: clamp(15px, 1.3vw, 18px);
+            font-weight: 300;
+            font-style: italic;
+            opacity: 0.82;
+            margin-bottom: 36px;
+            animation: titleFloat 4.2s ease-in-out infinite;
+            animation-delay: -0.9s;
+        }
+        .author-line {
+            font-size: clamp(14px, 1.2vw, 16px);
+            font-weight: 400;
+            letter-spacing: 1.2px;
+            color: inherit;
+            opacity: 0.92;
+            line-height: 1.8;
+            animation: titleFloat 4.2s ease-in-out infinite;
+            animation-delay: -1.8s;
+        }
+        .copyright-layout {
+            justify-content: center;
+            font-size: clamp(13px, 1.1vw, 15px);
+            line-height: 1.8;
+            opacity: 0.78;
+            text-align: center;
+        }
+        .copyright-layout p {
+            animation: titleFloat 4.2s ease-in-out infinite;
+        }
+        .poem-layout {
+            justify-content: safe center;
+            font-size: clamp(14.5px, 1.25vw, 17px);
+            line-height: 1.78;
+            font-weight: 450;
+            letter-spacing: 0.3px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+            padding: 4px 2px;
+        }
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            flex-shrink: 0;
+            z-index: 15;
+            width: min(500px, max(380px, 38vw), calc(100vw - 36px));
+            padding: 4px 10px;
+            border-radius: 16px;
+            background: rgba(12, 18, 24, 0.48);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            pointer-events: auto;
+        }
+        .nav-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.68);
+            cursor: pointer;
+            font-size: 12px;
+            letter-spacing: 1px;
+            padding: 7px 12px;
+            transition: color 0.3s;
+            touch-action: manipulation;
+        }
+        .nav-btn:hover { color: #fff; }
+        .page-num {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 10px;
+            letter-spacing: 1px;
+        }
+        .hint-pill {
+            position: fixed;
+            bottom: 12px;
+            right: 14px;
+            z-index: 15;
+            font-size: 10px;
+            letter-spacing: 0.4px;
+            color: rgba(255, 255, 255, 0.5);
+            background: rgba(12, 18, 24, 0.45);
+            padding: 4px 10px;
+            border-radius: 12px;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+        @media (max-width: 640px) {
+            body {
+                padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 10px);
+            }
+            .controls-top {
+                gap: 4px;
+                padding: 4px 6px;
+                flex-wrap: nowrap;
+            }
+            .audio-btn, .water-btn {
+                padding: 5px 9px;
+                font-size: 11px;
+            }
+            .music-select {
+                max-width: 132px;
+                font-size: 11px;
+                padding: 4px 4px;
+            }
+            .file-btn {
+                padding: 4px 8px;
+                font-size: 10px;
+            }
+            .book-group {
+                justify-content: flex-start;
+                padding-top: 26px;
+            }
+            .book-container {
+                width: min(284px, calc(100vw - 88px));
+                height: min(395px, 50dvh);
+                padding: 22px 18px;
+                border-radius: 14px;
+            }
+            .poem-layout {
+                font-size: 14px;
+                line-height: 1.68;
+            }
+            .navigation {
+                width: min(284px, calc(100vw - 88px));
+                margin-top: 8px;
+                padding: 3px 8px;
+            }
+            .nav-btn {
+                font-size: 13px;
+                padding: 8px 14px;
+            }
+            .hint-pill {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="controls-top">
+        <button class="audio-btn" id="audioBtn">🔈 Play</button>
+        <select class="music-select" id="musicSelect" aria-label="Select background music">
+            <option value="in-motion">In Motion (kdj_77 Style)</option>
+            <option value="present-tense">Present Tense (CR-78 / Radiohead)</option>
+            <option value="wo-xiang-ni">我想你 (Ivana Wong Style)</option>
+            <option value="ambient">Ambient Drift (C418 Style)</option>
+            <option value="fountain">Fountain Sanctuary (Water)</option>
+            <option value="custom" id="customOption">Custom Audio File...</option>
+        </select>
+        <button class="water-btn active" id="waterBtn" title="Toggle flowing water ambience">💧 Water On</button>
+        <button class="file-btn" id="changeFileBtn" title="Choose another audio file">Change</button>
+        <input type="file" id="audioFileInput" accept="audio/*" hidden>
+    </div>
+
+    <div class="book-group">
+    <div class="book-container" id="book">
+        <div class="page-stage">
+        <!-- Elegant Modest Title Page -->
+        <div class="page active title-layout" data-theme="spring">
+            <h1>The Waterfall<br>of the Soul</h1>
+            <h2>A Collection of Fragments</h2>
+            <div class="author-line">Albert Chang<br>张家岳 &bull; 張家岳</div>
+        </div>
+
+        <div class="page copyright-layout" data-theme="spring">
+            <p>© 2026 Albert Chang. All Rights Reserved</p>
+            <p style="margin-top: 20px;">First Digital Pocket Edition</p>
+        </div>
+
+        <!-- Poems -->
+        <div class="page poem-layout" data-theme="spring">spring nights are calm. at home with music on. relaxing at play.</div>
+        <div class="page poem-layout" data-theme="spring">soon to be a new day.</div>
+        <div class="page poem-layout" data-theme="spring">love is love. creation is creation.</div>
+        <div class="page poem-layout" data-theme="autumn">all of these memories•. places you've been people you've met</div>
+        <div class="page poem-layout" data-theme="winter">are like snowflakes in an angel's hand</div>
+        <div class="page poem-layout" data-theme="autumn">butterflies fly to and fro together in the cold autumn day.</div>
+        <div class="page poem-layout" data-theme="cosmic">the world will always be graceful</div>
+        <div class="page poem-layout" data-theme="cosmic">soft night lit sky of quiet rays deep sorrows dream asleep
+
+waves brush sand froth fish and shore hope for us in memory</div>
+        <div class="page poem-layout" data-theme="cosmic">if i could time travel, i'd find the first clapping human being in the universe.</div>
+        <div class="page poem-layout" data-theme="cosmic">from shortbread to starlight...
+from fresh air to dusk...
+from light-speed to sleep...
+wishes by the window-pane...</div>
+        <div class="page poem-layout" data-theme="spring">tree of matrimony
+as consignment grows each year
+as rings add to the trunks of many a blessed tree
+rings of families, of memories, and of the times
+as I can greet my wife and son
+and father, mother and ancestors
+onwards I shall proceed</div>
+        <div class="page poem-layout" data-theme="autumn">To miss the mark, to unravel the clouds, To kiss, to wink, to think out loud,
+To work, to learn, to care, and to spurn.
+To doubt, o my, and find life yet
+again,
+And we go on....</div>
+        <div class="page poem-layout" data-theme="spring">respect to my grandparents.
+they give me hope.</div>
+        <div class="page poem-layout" data-theme="autumn">one day there was a call. from a friend, she had no name, she said we've left and that's the truth, but actually i don't know,
+im so confused, the story goes on, each day is a big step, my time moves along,
+with a beat and a laugh and a smile.</div>
+        <div class="page poem-layout" data-theme="winter">elders age with grace...
+the fleeting moments we strive to cherish...</div>
+        <div class="page poem-layout" data-theme="cosmic">where, indeed, are all those brave souls?
+who, in another life, had danced with wu ze tian?
+who knows what I mean?
+when will tomorrow bring us something better?
+why don't we try to sleep?
+let's learn the histories of earth...</div>
+        <div class="page poem-layout" data-theme="spring">I held the ladder as my father cut the tree branches. Tree pulp and chips rained down upon my hat and hoodie as the new quiet and strong chainsaw sawed through each branch. The deer in our area like to nibble on the cut tree branches and leaves.</div>
+        <div class="page poem-layout" data-theme="deep">as i sink, i swim
+as i breathe, i sleep
+as i hear, i speak
+as i think, i weep
+as i grow, i age
+as i laugh, i dance
+as i drink, i eat
+as i run, i prance</div>
+        <div class="page poem-layout" data-theme="spring">careful or carefree? sweet or sagacious? the path less traveled, or the humble city roads?
+music, prose, or poetry?
+tambourines with lyrics and melodies? endings to new short stories? even an entry in shimagurashi?
+• oooo o thank yoooou!</div>
+        <div class="page poem-layout" data-theme="cosmic">There's more than one mountain top.
+There's more than one totem pole.
+There's more than one right way to live.
+There's more than one good deed to do.
+There's more than one lesson worth learning</div>
+        <div class="page poem-layout" data-theme="summer">To fold the sheets
+Of the bedding
+On a cool summer day
+The autumn drawing near
+Fresh and silent hope</div>
+        <div class="page poem-layout" data-theme="summer">Cooking pancakes now
+The breeze and morning sun move
+The weekend feels nice</div>
+        <div class="page poem-layout" data-theme="cosmic">buoyant magnetar
+flying through radio space will we hear you soon?</div>
+        <div class="page poem-layout" data-theme="deep">good kids don't take sides. bad kids don't know they're bad. is this true? is this all false?</div>
+        <div class="page poem-layout" data-theme="deep">The waterfall of the soul, as your thoughts rain down this torrent, and become the words you write with your hand on the pen on the paper.</div>
+        <div class="page poem-layout" data-theme="cosmic">Oh to be the silver lining for even a brief moment in someone's life.
+Is that a good thing or a bad thing... or something else altogether?</div>
+        <div class="page poem-layout" data-theme="spring">Stay focused. A good tomorrow needs a good present.</div>
+        <div class="page poem-layout" data-theme="summer">An ocean of lemonade, with icebergs made of strawberry, floating, swirling, and beckoning to those poor and hungry souls drifting in the after life...</div>
+        </div>
+    </div>
+
+    <div class="navigation">
+        <button class="nav-btn" id="prevBtn">PREV</button>
+        <div class="page-num" id="pageNum">1 / 30</div>
+        <button class="nav-btn" id="nextBtn">NEXT</button>
+    </div>
+    </div>
+
+    <div class="hint-pill">Click creatures or water to splash</div>
+
+    <script>
+        const pages = document.querySelectorAll('.page');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const pageNum = document.getElementById('pageNum');
+        const body = document.body;
+        const book = document.getElementById('book');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let currentIndex = 0;
+
+        const themes = {
+            spring: {
+                bg: '#10211c',
+                skyTop: '#245869',
+                skyMid: '#3a7b82',
+                skyHorizon: '#5ca9a2',
+                ocean: '#1979a9',
+                foam: '#b4f1d8',
+                stone: '#7a756c',
+                stoneDark: '#4f4a43',
+                sand: '#948668',
+                water: '#2fb5ec',
+                waterLight: '#b9f3ff',
+                text: '#e8ffef',
+                glow: 'rgba(130, 255, 195, 0.72)',
+                glowSoft: 'rgba(130, 255, 195, 0.28)',
+                box: 'rgba(13, 27, 21, 0.90)',
+                shadow: 'rgba(120, 235, 195, 0.22)',
+                isNight: false
+            },
+            summer: {
+                bg: '#1b2628',
+                skyTop: '#4aa8e0',
+                skyMid: '#7bc6ef',
+                skyHorizon: '#b9e7fa',
+                ocean: '#1e88c9',
+                foam: '#ffffff',
+                stone: '#9c9284',
+                stoneDark: '#696055',
+                sand: '#d8be85',
+                water: '#24a8ea',
+                waterLight: '#c7f4ff',
+                text: '#fff5cc',
+                glow: 'rgba(255, 224, 118, 0.78)',
+                glowSoft: 'rgba(255, 224, 118, 0.30)',
+                box: 'rgba(25, 21, 12, 0.90)',
+                shadow: 'rgba(255, 224, 130, 0.26)',
+                isNight: false
+            },
+            autumn: {
+                bg: '#1c1412',
+                skyTop: '#4a3136',
+                skyMid: '#804c45',
+                skyHorizon: '#c27f59',
+                ocean: '#255a78',
+                foam: '#ffd8b0',
+                stone: '#87766c',
+                stoneDark: '#574a42',
+                sand: '#b28b67',
+                water: '#358eb8',
+                waterLight: '#cfefff',
+                text: '#ffe8cf',
+                glow: 'rgba(255, 184, 112, 0.72)',
+                glowSoft: 'rgba(255, 184, 112, 0.28)',
+                box: 'rgba(28, 18, 12, 0.90)',
+                shadow: 'rgba(249, 195, 145, 0.22)',
+                isNight: false
+            },
+            winter: {
+                bg: '#0e1622',
+                skyTop: '#162742',
+                skyMid: '#244166',
+                skyHorizon: '#426b94',
+                ocean: '#1a4f78',
+                foam: '#e6f3ff',
+                stone: '#7b8799',
+                stoneDark: '#4d586b',
+                sand: '#8d9cb0',
+                water: '#4cb5e8',
+                waterLight: '#eaf8ff',
+                text: '#eef6ff',
+                glow: 'rgba(170, 220, 255, 0.78)',
+                glowSoft: 'rgba(170, 220, 255, 0.30)',
+                box: 'rgba(14, 22, 34, 0.90)',
+                shadow: 'rgba(180, 215, 255, 0.24)',
+                isNight: true
+            },
+            cosmic: {
+                bg: '#0b0917',
+                skyTop: '#0d091f',
+                skyMid: '#1d1642',
+                skyHorizon: '#312869',
+                ocean: '#172b5e',
+                foam: '#c7c2ff',
+                stone: '#665e7d',
+                stoneDark: '#3f3852',
+                sand: '#4e4866',
+                water: '#4674d6',
+                waterLight: '#d8d4ff',
+                text: '#f3edff',
+                glow: 'rgba(210, 185, 255, 0.80)',
+                glowSoft: 'rgba(210, 185, 255, 0.32)',
+                box: 'rgba(14, 11, 29, 0.90)',
+                shadow: 'rgba(195, 175, 255, 0.26)',
+                isNight: true
+            },
+            deep: {
+                bg: '#070d14',
+                skyTop: '#060c18',
+                skyMid: '#0d1e33',
+                skyHorizon: '#163654',
+                ocean: '#0d3b66',
+                foam: '#8ae2ff',
+                stone: '#526275',
+                stoneDark: '#313c4a',
+                sand: '#37485c',
+                water: '#1e88b8',
+                waterLight: '#a3eeff',
+                text: '#e0f4ff',
+                glow: 'rgba(110, 225, 255, 0.80)',
+                glowSoft: 'rgba(110, 225, 255, 0.32)',
+                box: 'rgba(9, 16, 26, 0.92)',
+                shadow: 'rgba(110, 195, 255, 0.25)',
+                isNight: true
+            }
+        };
+
+        // --- Pixel Art Chibi Sprites (inspired by the fountain & sea-creature scene) ---
+        const SPRITES = {
+            axolotl: {
+                palette: {
+                    'o': '#8f3056',
+                    'g': '#ff528e',
+                    'h': '#ff8bb5',
+                    'p': '#ffb3cd',
+                    'l': '#ffd9e7',
+                    'e': '#1f1622',
+                    'c': '#ff5c8a'
+                },
+                frames: [
+                    [
+                        '..g..........g..',
+                        '.ghg..oooo..ghg.',
+                        'gh..oppppplo..hg',
+                        '.g.oppplllppo.g.',
+                        'ghopppppppppppog',
+                        '.ooppeppppppecoo',
+                        '..oppcppppppcop.',
+                        '..ooppppppppoop.',
+                        '...opppllpppo...',
+                        '..ooppppppppoo..',
+                        '..o..oooooo..o..'
+                    ],
+                    [
+                        '.g............g.',
+                        'ghg...oooo...ghg',
+                        '.hg.oppppplo.gh.',
+                        'gh.oppplllppo.hg',
+                        '.gopppppppppppg.',
+                        '.ooppeppppppecoo',
+                        '..oppcppppppcop.',
+                        '..ooppppppppoop.',
+                        '...opppllpppo...',
+                        '..ooppppppppoo..',
+                        '...oo......oo...'
+                    ]
+                ]
+            },
+            seal: {
+                palette: {
+                    'o': '#4e627a',
+                    'w': '#ffffff',
+                    's': '#cfe0f2',
+                    'e': '#1a202c',
+                    'c': '#ff9eba'
+                },
+                frames: [
+                    [
+                        '....oooooo....',
+                        '..oowwwwwwoo..',
+                        '.owwwwwwwwwws.',
+                        '.owwewwwwwews.',
+                        'oowwcwwwwcwwoo',
+                        'owwwwwwwwwwwso',
+                        '.owwwwwwwwwso.',
+                        '.oowwwwwwwsoo.',
+                        '..ooowwwsooo..',
+                        '....oooooo....'
+                    ],
+                    [
+                        '....oooooo....',
+                        '..oowwwwwwoo..',
+                        '.owwwwwwwwwws.',
+                        '.owwewwwwwews.',
+                        '.owwcwwwwcwwo.',
+                        'oowwwwwwwwwsoo',
+                        'owwwwwwwwwwwso',
+                        '.oowwwwwwwsoo.',
+                        '..ooowwwsooo..',
+                        '....oooooo....'
+                    ]
+                ]
+            },
+            clam: {
+                palette: {
+                    'o': '#2c2245',
+                    'd': '#69559c',
+                    'm': '#9c8ad4',
+                    'l': '#d7cefc',
+                    'p': '#ffffff',
+                    'q': '#8cf2ff',
+                    'r': '#ffa8e8'
+                },
+                frames: [
+                    [
+                        '....oooooo....',
+                        '..oommllmmmo..',
+                        '.omlmmllmllmo.',
+                        'omdmdmddmdmdmo',
+                        'oooooooooooooo',
+                        'oddddddddddddo',
+                        '.ooddddddddoo.',
+                        '...oooooooo...'
+                    ],
+                    [
+                        '....oooooo....',
+                        '..oommllmmmo..',
+                        '.omlmmllmllmo.',
+                        'oooooooooooooo',
+                        'o..qpp..rpp..o',
+                        'o..pqp..prp..o',
+                        'oddddddddddddo',
+                        '.ooddddddddoo.',
+                        '...oooooooo...'
+                    ]
+                ]
+            },
+            coconut: {
+                palette: {
+                    'g': '#3b8c3e',
+                    'l': '#76d16b',
+                    'o': '#3b1e0e',
+                    'b': '#784422',
+                    'h': '#a36238',
+                    'e': '#1f1007',
+                    'c': '#ff85a6'
+                },
+                frames: [
+                    [
+                        '...gl..lg...',
+                        '....gllg....',
+                        '...oooooo...',
+                        '.oobhhhhboo.',
+                        'obhbbbbbbbbo',
+                        'obbebbbbebbo',
+                        'obcbbeeebcbo',
+                        'obbbbbbbbbbo',
+                        '.oobbbbbbbo.',
+                        '...oooooo...'
+                    ],
+                    [
+                        '..gl....lg..',
+                        '....gllg....',
+                        '...oooooo...',
+                        '.oobhhhhboo.',
+                        'obhbbbbbbbbo',
+                        'obebbbbbbebo',
+                        'obcbbbbbbcbo',
+                        'obbbbbbbbbbo',
+                        '.oobbbbbbbo.',
+                        '...oooooo...'
+                    ]
+                ]
+            },
+            parrot: {
+                palette: {
+                    'o': '#4a1212',
+                    'r': '#e83835',
+                    'h': '#ff736e',
+                    'y': '#ffd53d',
+                    'b': '#29b6f6',
+                    'e': '#1a1a1a'
+                },
+                frames: [
+                    [
+                        '....oooo....',
+                        '...orhhro...',
+                        '.yyoreroo...',
+                        '.yoorrrrbbo.',
+                        '...orrrbbo..',
+                        '...orrrro...',
+                        '..oorrrro...',
+                        '....o..o....'
+                    ],
+                    [
+                        '....oooo....',
+                        '...orhhro...',
+                        '.yyoreroo...',
+                        '.yoorrrro...',
+                        '...orrrbbbo.',
+                        '...orrrbo...',
+                        '..oorrrro...',
+                        '...o....o...'
+                    ]
+                ]
+            },
+            heart: {
+                palette: { 'p': '#ff6699', 'l': '#ffd1e3' },
+                frames: [[
+                    '.pp..pp.',
+                    'plpppppp',
+                    'pppppppp',
+                    '.pppppp.',
+                    '..pppp..',
+                    '...pp...'
+                ]]
+            }
+        };
+
+        function drawPixelGrid(grid, palette, centerX, centerY, pxScale, flipX = false, alpha = 1) {
+            const rows = grid.length;
+            const cols = grid[0].length;
+            const startX = Math.round(centerX - (cols * pxScale) / 2);
+            const startY = Math.round(centerY - (rows * pxScale) / 2);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            for (let r = 0; r < rows; r++) {
+                const line = grid[r];
+                for (let c = 0; c < cols; c++) {
+                    const ch = line[flipX ? (cols - 1 - c) : c];
+                    if (ch === '.') continue;
+                    const color = palette[ch];
+                    if (!color) continue;
+                    ctx.fillStyle = color;
+                    ctx.fillRect(startX + c * pxScale, startY + r * pxScale, pxScale, pxScale);
+                }
+            }
+            ctx.restore();
+        }
+
+        // --- Scene State: Clouds, Droplets, Ripples, Bubbles, Creatures ---
+        let audioPulse = 0;       // 0..1 beat/bass pulse
+        let melodySparkle = 0;    // 0..1 treble/chime pulse
+        let waterAnalyser = null;
+        let analyserData = null;
+
+        let clouds = [];
+        let droplets = [];
+        let bubbles = [];
+        let ripples = [];
+        let pops = [];
+        let creatures = [];
+        let stars = [];
+        let motes = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initSceneEntities();
+        }
+
+        function getFountainGeometry() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const isMobile = w <= 640;
+            const px = w >= 1200 ? 5 : (isMobile ? 3 : 4);
+            const bookRect = book.getBoundingClientRect();
+            const navRect = document.querySelector('.navigation').getBoundingClientRect();
+            const cx = Math.round(w / 2);
+            const bookW = bookRect.width || (isMobile ? Math.min(284, w - 88) : Math.min(500, Math.max(380, w * 0.38), w - 36));
+            const bookH = bookRect.height || (isMobile ? Math.min(395, h * 0.5) : Math.min(650, Math.max(520, h * 0.68), h - 150));
+            const bookTop = bookRect.top || (h - bookH) / 2;
+            const bookBottom = bookRect.bottom || (bookTop + bookH);
+            const navBottom = navRect.bottom || (bookBottom + 44);
+
+            const sideSpread = isMobile ? 32 : (w > 900 ? Math.min(260, (w - bookW) * 0.34) : 85);
+            const basinW = isMobile ? Math.max(bookW + 46, w - 16) : Math.min(w - 24, Math.max(bookW + sideSpread * 2, 520));
+            const upperW = isMobile ? Math.min(w - 18, bookW + 44) : Math.min(w - 56, Math.max(bookW + Math.min(200, sideSpread * 1.15), 410));
+            const horizonY = isMobile
+                ? Math.round(Math.min(h - 46, Math.max(navBottom + 36, h * 0.80)))
+                : Math.round(Math.min(h - 56, bookBottom + 18));
+            const basinTopY = Math.round(horizonY - 26);
+            const basinBottomY = Math.round(horizonY + 26);
+            const upperTierY = Math.round(Math.max(isMobile ? 62 : 78, bookTop + (isMobile ? 14 : 26)));
+            const spoutY = Math.round(Math.max(isMobile ? 54 : 52, bookTop - (isMobile ? 22 : 22)));
+
+            return {
+                w, h, px, cx, isMobile, bookW, bookH, bookTop, bookBottom,
+                basinW, upperW, horizonY, basinTopY, basinBottomY, upperTierY, spoutY
+            };
+        }
+
+        function initSceneEntities() {
+            const g = getFountainGeometry();
+            clouds = [];
+            const cloudCount = g.w > 1100 ? 8 : 5;
+            for (let i = 0; i < cloudCount; i++) {
+                clouds.push({
+                    x: (i / cloudCount) * g.w + Math.random() * 80,
+                    y: 42 + (i % 3) * 36 + Math.random() * 14,
+                    w: 14 + (i % 3) * 4,
+                    speed: 0.12 + Math.random() * 0.14
+                });
+            }
+
+            stars = [];
+            for (let i = 0; i < 85; i++) {
+                stars.push({
+                    x: Math.random() * g.w,
+                    y: Math.random() * (g.horizonY - 36),
+                    phase: Math.random() * Math.PI * 2,
+                    size: Math.random() > 0.8 ? 3 : 2
+                });
+            }
+
+            // Luminous drifting pixel fireflies / water-light motes (fills wide full-screen margins softly)
+            motes = [];
+            const moteCount = g.w > 1100 ? 36 : 18;
+            for (let i = 0; i < moteCount; i++) {
+                motes.push({
+                    x: Math.random() * g.w,
+                    y: 70 + Math.random() * (g.horizonY - 60),
+                    phase: Math.random() * Math.PI * 2,
+                    vx: (Math.random() - 0.5) * 0.28,
+                    vy: (Math.random() - 0.5) * 0.22,
+                    size: Math.random() > 0.6 ? 4 : 3
+                });
+            }
+
+            // Position chibi sea creatures around the fountain & sky so they frame the book cleanly
+            const leftEdge = g.cx - g.bookW / 2;
+            const rightEdge = g.cx + g.bookW / 2;
+            const sidePad = g.isMobile ? 20 : (g.w >= 1200 ? 96 : 58);
+            const outerPad = g.isMobile ? 22 : (g.w >= 1200 ? 155 : sidePad + 16);
+            const leftPoolX = Math.max(28, g.cx - g.basinW / 2 + (g.w >= 1200 ? 74 : (g.isMobile ? 36 : 44)));
+            const rightPoolX = Math.min(g.w - 28, g.cx + g.basinW / 2 - (g.w >= 1200 ? 76 : (g.isMobile ? 36 : 46)));
+            const topRoom = g.bookTop > (g.isMobile ? 84 : 105);
+
+            creatures = [
+                {
+                    id: 'axolotl',
+                    sprite: 'axolotl',
+                    baseX: rightPoolX,
+                    baseY: g.basinTopY + 2,
+                    x: rightPoolX,
+                    y: g.basinTopY + 2,
+                    scale: g.px,
+                    phase: 0,
+                    bobAmp: 3,
+                    floatRange: g.isMobile ? 5 : 10,
+                    flipX: false,
+                    bounce: 0,
+                    noteIdx: 2
+                },
+                {
+                    id: 'seal-rim',
+                    sprite: 'seal',
+                    baseX: Math.max(22, leftEdge - sidePad),
+                    baseY: g.isMobile ? g.bookTop + 175 : g.upperTierY - 12,
+                    x: Math.max(22, leftEdge - sidePad),
+                    y: g.isMobile ? g.bookTop + 175 : g.upperTierY - 12,
+                    scale: g.px,
+                    phase: 1.4,
+                    bobAmp: 4,
+                    floatRange: g.isMobile ? 3 : 8,
+                    flipX: false,
+                    bounce: 0,
+                    noteIdx: 0
+                },
+                {
+                    id: 'seal-spout',
+                    sprite: 'seal',
+                    baseX: topRoom ? g.cx : Math.max(22, leftEdge - sidePad),
+                    baseY: topRoom ? Math.max(66, g.bookTop - 16) : g.bookTop + 125,
+                    x: topRoom ? g.cx : Math.max(22, leftEdge - sidePad),
+                    y: topRoom ? Math.max(66, g.bookTop - 16) : g.bookTop + 125,
+                    scale: g.px,
+                    phase: 2.7,
+                    bobAmp: g.isMobile ? 3 : 5,
+                    floatRange: topRoom ? (g.isMobile ? 14 : 22) : 6,
+                    flipX: true,
+                    bounce: 0,
+                    noteIdx: 4
+                },
+                {
+                    id: 'clam-pool',
+                    sprite: 'clam',
+                    baseX: leftPoolX,
+                    baseY: g.basinTopY + 5,
+                    x: leftPoolX,
+                    y: g.basinTopY + 5,
+                    scale: g.px,
+                    phase: 0.9,
+                    bobAmp: 2,
+                    floatRange: g.isMobile ? 3 : 4,
+                    flipX: false,
+                    bounce: 0,
+                    openUntil: 0,
+                    noteIdx: 1
+                },
+                {
+                    id: 'clam-sky',
+                    sprite: 'clam',
+                    baseX: Math.min(g.w - 24, rightEdge + outerPad),
+                    baseY: Math.max(76, g.bookTop + (g.isMobile ? 48 : 26)),
+                    x: Math.min(g.w - 24, rightEdge + outerPad),
+                    y: Math.max(76, g.bookTop + (g.isMobile ? 48 : 26)),
+                    scale: g.px,
+                    phase: 3.3,
+                    bobAmp: 4,
+                    floatRange: g.isMobile ? 4 : 14,
+                    flipX: false,
+                    bounce: 0,
+                    openUntil: 999999999,
+                    noteIdx: 3
+                },
+                {
+                    id: 'coconut',
+                    sprite: 'coconut',
+                    baseX: Math.min(g.w - 22, rightEdge + sidePad),
+                    baseY: g.isMobile ? g.bookTop + 190 : g.upperTierY + 120,
+                    x: Math.min(g.w - 22, rightEdge + sidePad),
+                    y: g.isMobile ? g.bookTop + 190 : g.upperTierY + 120,
+                    scale: g.px,
+                    phase: 4.1,
+                    bobAmp: 5,
+                    floatRange: g.isMobile ? 3 : 14,
+                    flipX: false,
+                    bounce: 0,
+                    noteIdx: 2
+                },
+                {
+                    id: 'parrot',
+                    sprite: 'parrot',
+                    baseX: Math.max(24, leftEdge - outerPad),
+                    baseY: Math.max(78, g.bookTop + (g.isMobile ? 46 : 34)),
+                    x: Math.max(24, leftEdge - outerPad),
+                    y: Math.max(78, g.bookTop + (g.isMobile ? 46 : 34)),
+                    scale: g.px,
+                    phase: 5.0,
+                    bobAmp: 5,
+                    floatRange: g.isMobile ? 4 : 22,
+                    flipX: true,
+                    bounce: 0,
+                    noteIdx: 4
+                }
+            ];
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function spawnSpray(x, y, count = 4, upward = true) {
+            for (let i = 0; i < count; i++) {
+                droplets.push({
+                    x: x + (Math.random() - 0.5) * 26,
+                    y: y + (Math.random() - 0.5) * 10,
+                    vx: (Math.random() - 0.5) * 2.2,
+                    vy: upward ? -(1.6 + Math.random() * 2.4) : (Math.random() - 0.5) * 1.4,
+                    size: Math.random() > 0.5 ? 4 : 3,
+                    life: 1,
+                    decay: 0.014 + Math.random() * 0.012,
+                    isFoam: Math.random() > 0.45
+                });
+            }
+        }
+
+        function spawnBubble(x, y, size = 4) {
+            bubbles.push({
+                x: x + (Math.random() - 0.5) * 16,
+                y,
+                vx: (Math.random() - 0.5) * 0.35,
+                vy: -(0.55 + Math.random() * 0.8),
+                size,
+                life: 1,
+                decay: 0.008 + Math.random() * 0.006
+            });
+        }
+
+        function spawnRipple(x, y) {
+            ripples.push({ x, y, r: 6, maxR: 48 + Math.random() * 22, alpha: 0.9 });
+        }
+
+        function spawnHeart(x, y) {
+            pops.push({ x, y, vy: -0.9, life: 1 });
+        }
+
+        function triggerPageSplash() {
+            const g = getFountainGeometry();
+            spawnSpray(g.cx - g.bookW / 2, g.bookTop + 40, 8, true);
+            spawnSpray(g.cx + g.bookW / 2, g.bookTop + 40, 8, true);
+            spawnRipple(g.cx - g.basinW / 3, g.basinTopY + 12);
+            spawnRipple(g.cx + g.basinW / 3, g.basinTopY + 12);
+            playRewardChime(true);
+        }
+
+        // --- Drawing Pixel Environment ---
+        function drawPixelCloud(x, y, units, px, color, shade) {
+            const sx = Math.round(x);
+            const sy = Math.round(y);
+            ctx.fillStyle = shade;
+            ctx.fillRect(sx, sy + px * 2, units * px, px * 2);
+            ctx.fillStyle = color;
+            ctx.fillRect(sx + px, sy + px, (units - 2) * px, px * 2);
+            ctx.fillRect(sx + px * 3, sy, (units - 6) * px, px);
+        }
+
+        function drawScene(nowMs) {
+            const t = themes[pages[currentIndex].getAttribute('data-theme') || 'spring'];
+            const g = getFountainGeometry();
+            const px = g.px;
+            const timeSec = nowMs * 0.001;
+
+            // Sample custom audio energy if connected
+            if (waterAnalyser && isPlaying && currentTrack === 'custom') {
+                waterAnalyser.getByteFrequencyData(analyserData);
+                let lowSum = 0;
+                for (let i = 0; i < 6; i++) lowSum += analyserData[i];
+                const norm = lowSum / (6 * 255);
+                audioPulse = Math.max(audioPulse, norm * 1.15);
+            }
+
+            audioPulse *= 0.92;
+            melodySparkle *= 0.93;
+
+            // 1. Sky Gradient Bands (pixel stepped horizon like reference image)
+            const skyBand1 = Math.round(g.horizonY * 0.36);
+            const skyBand2 = Math.round(g.horizonY * 0.72);
+            ctx.fillStyle = t.skyTop;
+            ctx.fillRect(0, 0, g.w, skyBand1);
+            ctx.fillStyle = t.skyMid;
+            ctx.fillRect(0, skyBand1, g.w, skyBand2 - skyBand1);
+            ctx.fillStyle = t.skyHorizon;
+            ctx.fillRect(0, skyBand2, g.w, g.horizonY - skyBand2);
+
+            // Pixel dithered border between sky bands
+            ctx.fillStyle = t.skyMid;
+            for (let x = 0; x < g.w; x += px * 2) {
+                ctx.fillRect(x, skyBand1 - px, px, px);
+                ctx.fillRect(x + px, skyBand1, px, px);
+            }
+            ctx.fillStyle = t.skyHorizon;
+            for (let x = 0; x < g.w; x += px * 2) {
+                ctx.fillRect(x, skyBand2 - px, px, px);
+                ctx.fillRect(x + px, skyBand2, px, px);
+            }
+
+            // 2. Stars (night themes) or Pixel Sun (day themes)
+            if (t.isNight) {
+                stars.forEach(s => {
+                    const tw = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(timeSec * 2 + s.phase + melodySparkle * 2));
+                    ctx.fillStyle = t.foam;
+                    ctx.globalAlpha = tw;
+                    ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+                });
+                ctx.globalAlpha = 1;
+                // Pixel crescent moon
+                const moonX = Math.round(g.w * 0.84);
+                const moonY = 58;
+                ctx.fillStyle = t.waterLight;
+                ctx.fillRect(moonX, moonY, px * 7, px * 7);
+                ctx.fillStyle = t.skyTop;
+                ctx.fillRect(moonX + px * 2, moonY - px, px * 5, px * 5);
+            } else {
+                // Pixel Sun (top-right like reference image)
+                const sunX = Math.round(g.w * 0.83);
+                const sunY = 48;
+                ctx.fillStyle = '#ffe57f';
+                ctx.fillRect(sunX - px, sunY - px, px * 9, px * 9);
+                ctx.fillStyle = '#fff5b8';
+                ctx.fillRect(sunX, sunY, px * 7, px * 7);
+            }
+
+            // 3. Drifting Pixel Clouds
+            clouds.forEach(c => {
+                c.x += c.speed;
+                if (c.x > g.w + 80) c.x = -c.w * px - 40;
+                drawPixelCloud(
+                    c.x,
+                    c.y,
+                    c.w,
+                    px,
+                    t.isNight ? 'rgba(210,225,255,0.22)' : '#ffffff',
+                    t.isNight ? 'rgba(140,165,215,0.16)' : '#dbeeff'
+                );
+            });
+
+            // 4. Calm Ocean Horizon Band + Sandy Plaza Base
+            ctx.fillStyle = t.ocean;
+            ctx.fillRect(0, g.horizonY, g.w, 28);
+            ctx.fillStyle = t.foam;
+            ctx.globalAlpha = 0.65;
+            const waveShift = Math.floor(timeSec * 14) % (px * 12);
+            for (let wx = -px * 12 + waveShift; wx < g.w; wx += px * 12) {
+                ctx.fillRect(wx, g.horizonY + 8, px * 4, px);
+                ctx.fillRect(wx + px * 6, g.horizonY + 18, px * 3, px);
+            }
+            ctx.globalAlpha = 1;
+
+            // Sandy tiled floor below ocean
+            const floorY = g.horizonY + 28;
+            ctx.fillStyle = t.sand;
+            ctx.fillRect(0, floorY, g.w, g.h - floorY);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+            for (let ty = floorY + px * 3; ty < g.h; ty += px * 5) {
+                ctx.fillRect(0, ty, g.w, px);
+                const offset = ((ty / (px * 5)) % 2) * (px * 6);
+                for (let tx = offset; tx < g.w; tx += px * 12) {
+                    ctx.fillRect(tx, ty - px * 4, px, px * 4);
+                }
+            }
+
+            // 5. Central Pixel Stone Fountain (behind and framing the book)
+            const pillarW = px * 11;
+            const upperLeft = Math.round(g.cx - g.upperW / 2);
+            const basinLeft = Math.round(g.cx - g.basinW / 2);
+
+            // Fountain upper spout & central column
+            ctx.fillStyle = t.stoneDark;
+            ctx.fillRect(g.cx - pillarW / 2 - px, g.spoutY, pillarW + px * 2, g.basinTopY - g.spoutY + 6);
+            ctx.fillStyle = t.stone;
+            ctx.fillRect(g.cx - pillarW / 2, g.spoutY + px, pillarW - px * 2, g.basinTopY - g.spoutY + 4);
+
+            // Upper tier stone ledge
+            ctx.fillStyle = t.stoneDark;
+            ctx.fillRect(upperLeft - px, g.upperTierY, g.upperW + px * 2, px * 6);
+            ctx.fillStyle = t.stone;
+            ctx.fillRect(upperLeft, g.upperTierY + px, g.upperW, px * 4);
+
+            // Lower fountain basin shadow & stone wall
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.fillRect(basinLeft + px * 2, g.basinBottomY, g.basinW - px * 4, px * 2);
+
+            ctx.fillStyle = t.stoneDark;
+            ctx.fillRect(basinLeft, g.basinTopY - px * 2, px * 3, g.basinBottomY - g.basinTopY + px * 2);
+            ctx.fillRect(basinLeft + g.basinW - px * 3, g.basinTopY - px * 2, px * 3, g.basinBottomY - g.basinTopY + px * 2);
+            ctx.fillRect(basinLeft, g.basinBottomY - px * 5, g.basinW, px * 5);
+
+            ctx.fillStyle = t.stone;
+            ctx.fillRect(basinLeft + px, g.basinTopY - px, px, g.basinBottomY - g.basinTopY);
+            ctx.fillRect(basinLeft + g.basinW - px * 2, g.basinTopY - px, px, g.basinBottomY - g.basinTopY);
+            ctx.fillRect(basinLeft + px, g.basinBottomY - px * 4, g.basinW - px * 2, px * 3);
+
+            // Basin blue pixel water + animated surface dashes
+            const waterTop = g.basinTopY + px;
+            const waterH = (g.basinBottomY - px * 5) - waterTop;
+            ctx.fillStyle = t.water;
+            ctx.fillRect(basinLeft + px * 3, waterTop, g.basinW - px * 6, waterH);
+            ctx.fillStyle = t.waterLight;
+            ctx.fillRect(basinLeft + px * 3, waterTop, g.basinW - px * 6, px);
+
+            const dashFrame = Math.floor(timeSec * 6) % 2;
+            for (let dx = basinLeft + px * 5 + dashFrame * px * 3; dx < basinLeft + g.basinW - px * 8; dx += px * 8) {
+                ctx.fillRect(dx, waterTop + px * 2, px * 3, px);
+            }
+
+            // 6. Animated Blue & White Pixel Waterfall Streams (left & right of the book!)
+            const streamWidth = px * 4;
+            const streamTop = g.upperTierY + px;
+            const streamH = waterTop - streamTop;
+            const scrollFrame = Math.floor(timeSec * (10 + audioPulse * 6));
+            const leftStreamX = upperLeft + px * 2;
+            const rightStreamX = upperLeft + g.upperW - px * 2 - streamWidth;
+
+            [leftStreamX, rightStreamX].forEach((sx) => {
+                ctx.fillStyle = t.water;
+                ctx.fillRect(sx, streamTop, streamWidth, streamH);
+                // Alternating crisp pixel foam stripes flowing downward
+                for (let sy = 0; sy < streamH; sy += px * 2) {
+                    const phase = (Math.floor(sy / (px * 2)) - scrollFrame) % 4;
+                    if (phase === 0 || phase === -3) {
+                        ctx.fillStyle = t.waterLight;
+                        ctx.fillRect(sx + px, streamTop + sy, streamWidth - px * 2, px * 2);
+                    }
+                }
+                // Splash mist at bottom of each waterfall stream
+                if (Math.random() < 0.25 + audioPulse * 0.4) {
+                    spawnSpray(sx + streamWidth / 2, waterTop, 1, true);
+                }
+            });
+
+            // 7. Continuous Top Fountain Spray (reacts to music beat & sparkle!)
+            if (Math.random() < 0.35 + audioPulse * 0.5 + melodySparkle * 0.4) {
+                spawnSpray(g.cx, g.spoutY + 2, 1 + Math.round(audioPulse * 2), true);
+            }
+            if (Math.random() < 0.08 + melodySparkle * 0.25) {
+                const bx = basinLeft + px * 5 + Math.random() * (g.basinW - px * 10);
+                spawnBubble(bx, waterTop + px * 2, Math.random() > 0.5 ? px : px - 1);
+            }
+
+            // 8. Draw Expanding Pixel Ripples
+            ripples = ripples.filter(rp => {
+                rp.r += 1.0 + audioPulse * 0.5;
+                rp.alpha -= 0.018;
+                if (rp.alpha <= 0) return false;
+                ctx.save();
+                ctx.globalAlpha = rp.alpha;
+                ctx.fillStyle = t.waterLight;
+                const steps = 16;
+                for (let i = 0; i < steps; i++) {
+                    const a = (i / steps) * Math.PI * 2;
+                    const rx = Math.round(rp.x + Math.cos(a) * rp.r);
+                    const ry = Math.round(rp.y + Math.sin(a) * rp.r * 0.32);
+                    ctx.fillRect(rx, ry, px, px);
+                }
+                ctx.restore();
+                return true;
+            });
+
+            // 9. Draw Rising Bubbles & Droplets
+            bubbles = bubbles.filter(b => {
+                b.x += b.vx + Math.sin(timeSec * 3 + b.y * 0.04) * 0.25;
+                b.y += b.vy - melodySparkle * 0.4;
+                b.life -= b.decay;
+                if (b.life <= 0) return false;
+                ctx.save();
+                ctx.globalAlpha = b.life * 0.85;
+                ctx.fillStyle = t.waterLight;
+                ctx.fillRect(Math.round(b.x), Math.round(b.y), b.size, b.size);
+                ctx.restore();
+                return true;
+            });
+
+            droplets = droplets.filter(d => {
+                d.x += d.vx;
+                d.y += d.vy;
+                d.vy += 0.085; // gravity arc
+                d.life -= d.decay;
+                if (d.life <= 0 || d.y > g.h) return false;
+                ctx.save();
+                ctx.globalAlpha = d.life * 0.9;
+                ctx.fillStyle = d.isFoam ? t.waterLight : t.water;
+                ctx.fillRect(Math.round(d.x), Math.round(d.y), d.size, d.size);
+                ctx.restore();
+                return true;
+            });
+
+            // 10. Draw Chibi Pixel Sea Creatures
+            creatures.forEach(c => {
+                c.bounce *= 0.88;
+                const swayX = Math.sin(timeSec * 0.9 + c.phase) * c.floatRange;
+                const bobY = Math.sin(timeSec * 2.1 + c.phase) * c.bobAmp - audioPulse * 6 - c.bounce * 18;
+                c.x = c.baseX + swayX;
+                c.y = c.baseY + bobY;
+
+                const spec = SPRITES[c.sprite];
+                let frameIdx = Math.floor(timeSec * 2.6 + c.phase) % spec.frames.length;
+                if (c.sprite === 'clam' && nowMs < (c.openUntil || 0)) {
+                    frameIdx = 1;
+                }
+                drawPixelGrid(spec.frames[frameIdx], spec.palette, c.x, c.y, c.scale, c.flipX, 1);
+            });
+
+            // 11. Draw Floating Pixel Hearts / Sparkles on Creature Click
+            pops = pops.filter(p => {
+                p.y += p.vy;
+                p.life -= 0.018;
+                if (p.life <= 0) return false;
+                drawPixelGrid(SPRITES.heart.frames[0], SPRITES.heart.palette, p.x, p.y, Math.max(2, px - 1), false, p.life);
+                return true;
+            });
+
+            // 12. Ambient Floating Light Motes across Full-Screen Margins
+            motes.forEach(m => {
+                m.x += m.vx;
+                m.y += m.vy;
+                if (m.x < 10 || m.x > g.w - 10) m.vx *= -1;
+                if (m.y < 55 || m.y > g.horizonY - 20) m.vy *= -1;
+                const glowA = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(timeSec * 2.2 + m.phase + melodySparkle * 2));
+                ctx.save();
+                ctx.globalAlpha = glowA;
+                ctx.fillStyle = t.waterLight;
+                ctx.fillRect(Math.round(m.x), Math.round(m.y), m.size, m.size);
+                ctx.restore();
+            });
+        }
+
+        function animate(nowMs) {
+            drawScene(nowMs || performance.now());
+            requestAnimationFrame(animate);
+        }
+
+        // --- Interactive Canvas Clicks (Creatures + Water Ripples + Audio Harmonics) ---
+        canvas.addEventListener('click', (e) => {
+            const mx = e.clientX;
+            const my = e.clientY;
+            let hitCreature = null;
+
+            for (const c of creatures) {
+                const dist = Math.hypot(mx - c.x, my - c.y);
+                if (dist < 38) {
+                    hitCreature = c;
+                    break;
+                }
+            }
+
+            if (hitCreature) {
+                hitCreature.bounce = 1;
+                if (hitCreature.sprite === 'clam') {
+                    hitCreature.openUntil = performance.now() + 2600;
+                }
+                spawnHeart(hitCreature.x, hitCreature.y - 24);
+                spawnSpray(hitCreature.x, hitCreature.y, 10, true);
+                playCreatureChime(hitCreature.noteIdx);
+            } else {
+                spawnRipple(mx, my);
+                spawnSpray(mx, my, 6, true);
+                spawnBubble(mx, my, 4);
+                playWaterDropChime(Math.floor(Math.random() * 5), 0.9, true);
+            }
+        });
+
+        // --- Page Navigation & Theme Updates ---
+        let prevPageIdx = 0;
+        let exitTimer = null;
+        let shimmerTimer = null;
+
+        function updatePage(withSplash = false, direction = 0) {
+            clearTimeout(exitTimer);
+            clearTimeout(shimmerTimer);
+
+            pages.forEach((p) => {
+                p.classList.remove('active', 'enter-next', 'enter-prev', 'exit-next', 'exit-prev');
+            });
+
+            if (direction !== 0 && prevPageIdx !== currentIndex) {
+                const outgoing = pages[prevPageIdx];
+                const incoming = pages[currentIndex];
+                outgoing.classList.add(direction > 0 ? 'exit-next' : 'exit-prev');
+                incoming.classList.add('active', direction > 0 ? 'enter-next' : 'enter-prev');
+
+                book.classList.remove('turning');
+                void book.offsetWidth;
+                book.classList.add('turning');
+                shimmerTimer = setTimeout(() => book.classList.remove('turning'), 680);
+
+                exitTimer = setTimeout(() => {
+                    outgoing.classList.remove('exit-next', 'exit-prev');
+                }, 380);
+            } else {
+                pages[currentIndex].classList.add('active');
+            }
+
+            prevPageIdx = currentIndex;
+
+            const currentTheme = pages[currentIndex].getAttribute('data-theme') || 'spring';
+            const t = themes[currentTheme];
+
+            body.style.background = t.bg;
+            book.style.backgroundColor = t.box;
+            book.style.color = t.text;
+            book.style.setProperty('--glow-color', t.glow);
+            book.style.setProperty('--glow-soft', t.glowSoft);
+            book.style.boxShadow = `0 28px 70px ${t.shadow}, inset 0 1px 0 rgba(255, 255, 255, 0.14)`;
+            book.style.borderColor = `rgba(${parseInt(t.text.slice(1,3),16)}, ${parseInt(t.text.slice(3,5),16)}, ${parseInt(t.text.slice(5,7),16)}, 0.25)`;
+
+            pageNum.textContent = `${currentIndex + 1} / ${pages.length}`;
+            initSceneEntities();
+            if (withSplash) triggerPageSplash();
+        }
+
+        function goNext() {
+            if (currentIndex < pages.length - 1) {
+                currentIndex++;
+                updatePage(true, 1);
+            }
+        }
+        function goPrev() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updatePage(true, -1);
+            }
+        }
+
+        nextBtn.addEventListener('click', goNext);
+        prevBtn.addEventListener('click', goPrev);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') goNext();
+            if (e.key === 'ArrowLeft') goPrev();
+        });
+
+        // Touch swipe support on the book (ignores vertical scrolling gestures)
+        let touchStartX = null;
+        let touchStartY = null;
+        book.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        book.addEventListener('touchend', (e) => {
+            if (touchStartX === null || touchStartY === null) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            touchStartX = null;
+            touchStartY = null;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                if (dx < 0) goNext();
+                else goPrev();
+            }
+        }, { passive: true });
+
+        // --- Integrated Multi-Track + Water Ambience Audio Engine ---
+        let audioCtx = null;
+        let masterGain = null;
+        let trackGain = null;
+        let waterGain = null;
+        let noiseBuffer = null;
+        let isPlaying = false;
+        let waterEnabled = true;
+        let currentTrack = 'in-motion';
+        let previousTrack = 'in-motion';
+        let scheduleTimeout = null;
+        let stepInterval = null;
+        let trackCleanup = null;
+        let waterNodes = null;
+
+        const audioBtn = document.getElementById('audioBtn');
+        const musicSelect = document.getElementById('musicSelect');
+        const waterBtn = document.getElementById('waterBtn');
+        const customOption = document.getElementById('customOption');
+        const changeFileBtn = document.getElementById('changeFileBtn');
+        const audioFileInput = document.getElementById('audioFileInput');
+
+        const customAudio = new Audio();
+        customAudio.loop = true;
+        customAudio.volume = 0.72;
+        let customSourceConnected = false;
+        let customObjectUrl = null;
+        let hasCustomFile = false;
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = 0.85;
+                masterGain.connect(audioCtx.destination);
+                noiseBuffer = createNoiseBuffer(audioCtx);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+                try {
+                    const silent = audioCtx.createBufferSource();
+                    silent.buffer = audioCtx.createBuffer(1, 1, 22050);
+                    silent.connect(audioCtx.destination);
+                    silent.start(0);
+                } catch (_) {}
+            }
+        }
+
+        function createNoiseBuffer(ctx) {
+            const length = ctx.sampleRate * 3;
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0;
+            for (let i = 0; i < length; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99765 * b0 + white * 0.0990460;
+                b1 = 0.96300 * b1 + white * 0.2965164;
+                b2 = 0.57000 * b2 + white * 1.0526913;
+                data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+            }
+            return buffer;
+        }
+
+        // Flowing fountain water bed (two modulated bandpass layers -> natural stream shimmer)
+        function startWaterBed() {
+            if (!isPlaying || !waterEnabled) return;
+            ensureAudioContext();
+            if (waterNodes) return;
+
+            const bus = audioCtx.createGain();
+            bus.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            bus.gain.linearRampToValueAtTime(0.085, audioCtx.currentTime + 0.8);
+            bus.connect(masterGain);
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = noiseBuffer;
+            src.loop = true;
+
+            const lowStream = audioCtx.createBiquadFilter();
+            lowStream.type = 'bandpass';
+            lowStream.frequency.value = 420;
+            lowStream.Q.value = 0.8;
+
+            const highSplash = audioCtx.createBiquadFilter();
+            highSplash.type = 'bandpass';
+            highSplash.frequency.value = 2100;
+            highSplash.Q.value = 0.65;
+
+            const lfo = audioCtx.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.value = 0.16;
+            const lfoGain = audioCtx.createGain();
+            lfoGain.gain.value = 140;
+            lfo.connect(lfoGain);
+            lfoGain.connect(lowStream.frequency);
+
+            src.connect(lowStream);
+            src.connect(highSplash);
+            lowStream.connect(bus);
+            highSplash.connect(bus);
+
+            src.start();
+            lfo.start();
+
+            waterGain = bus;
+            waterNodes = { src, lfo, bus };
+        }
+
+        function stopWaterBed() {
+            if (!waterNodes || !audioCtx) return;
+            const { src, lfo, bus } = waterNodes;
+            waterNodes = null;
+            waterGain = null;
+            const now = audioCtx.currentTime;
+            bus.gain.cancelScheduledValues(now);
+            bus.gain.setValueAtTime(Math.max(bus.gain.value, 0.0001), now);
+            bus.gain.linearRampToValueAtTime(0.0001, now + 0.4);
+            setTimeout(() => {
+                try { src.stop(); lfo.stop(); bus.disconnect(); } catch (_) {}
+            }, 450);
+        }
+
+        // Harmonized interactive water-drop & creature chimes
+        const scaleMap = {
+            'in-motion':     [523.25, 587.33, 659.25, 783.99, 880.00], // C pentatonic
+            'present-tense': [392.00, 466.16, 523.25, 587.33, 698.46], // G minor pentatonic
+            'wo-xiang-ni':   [415.30, 466.16, 523.25, 622.25, 698.46], // Ab major pentatonic
+            'ambient':       [392.00, 440.00, 493.88, 587.33, 659.25], // G pentatonic
+            'fountain':      [523.25, 587.33, 659.25, 783.99, 987.77], // C maj9 shimmer
+            'custom':        [523.25, 587.33, 659.25, 783.99, 880.00]
+        };
+
+        function playWaterDropChime(noteIdx = 0, volScale = 1, unlock = false) {
+            if (unlock) ensureAudioContext();
+            if (!isPlaying && !audioCtx) return;
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const notes = scaleMap[currentTrack] || scaleMap['in-motion'];
+            const freq = notes[noteIdx % notes.length];
+            const now = audioCtx.currentTime;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq * 0.85, now);
+            osc.frequency.exponentialRampToValueAtTime(freq, now + 0.045);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.045 * volScale, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.45);
+            melodySparkle = Math.min(1, melodySparkle + 0.65);
+        }
+
+        function playCreatureChime(noteIdx = 0) {
+            ensureAudioContext();
+            const notes = scaleMap[currentTrack] || scaleMap['in-motion'];
+            const freq = notes[noteIdx % notes.length];
+            const now = audioCtx.currentTime;
+
+            const osc = audioCtx.createOscillator();
+            const harm = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            harm.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            harm.frequency.setValueAtTime(freq * 1.5, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+            osc.connect(gain);
+            harm.connect(gain);
+            gain.connect(masterGain);
+            osc.start(now);
+            harm.start(now);
+            osc.stop(now + 0.7);
+            harm.stop(now + 0.7);
+
+            audioPulse = Math.min(1, audioPulse + 0.55);
+            melodySparkle = 1;
+        }
+
+        // Crisp starlight twinkle SFX on hover + ascending game-reward chime on page turns/clicks
+        let lastTwinkleMs = 0;
+        function playStarlightTwinkle(stepIdx = 0) {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+            const nowMs = performance.now();
+            if (nowMs - lastTwinkleMs < 95) return;
+            lastTwinkleMs = nowMs;
+
+            const notes = scaleMap[currentTrack] || scaleMap['in-motion'];
+            const base = notes[stepIdx % notes.length];
+            const freq = base * 2; // bright crystalline upper octave
+            const now = audioCtx.currentTime;
+
+            const osc = audioCtx.createOscillator();
+            const shimmer = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            shimmer.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            shimmer.frequency.setValueAtTime(freq * 1.5, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.018, now + 0.007);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+            osc.connect(gain);
+            shimmer.connect(gain);
+            gain.connect(masterGain);
+
+            osc.start(now);
+            shimmer.start(now);
+            osc.stop(now + 0.26);
+            shimmer.stop(now + 0.26);
+
+            melodySparkle = Math.min(1, melodySparkle + 0.55);
+        }
+
+        function playRewardChime(unlock = false) {
+            if (unlock) ensureAudioContext();
+            if (!audioCtx || audioCtx.state !== 'running') return;
+
+            const notes = scaleMap[currentTrack] || scaleMap['in-motion'];
+            const arpeggio = [notes[0] * 1.5, notes[2] * 1.5, notes[4] * 2];
+            const baseTime = audioCtx.currentTime;
+
+            arpeggio.forEach((freq, i) => {
+                const t0 = baseTime + i * 0.055;
+                const osc = audioCtx.createOscillator();
+                const bell = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                bell.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, t0);
+                bell.frequency.setValueAtTime(freq * 2, t0);
+
+                const bellTrim = audioCtx.createGain();
+                bellTrim.gain.value = 0.25;
+
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.linearRampToValueAtTime(0.028, t0 + 0.008);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+
+                osc.connect(gain);
+                bell.connect(bellTrim);
+                bellTrim.connect(gain);
+                gain.connect(masterGain);
+
+                osc.start(t0);
+                bell.start(t0);
+                osc.stop(t0 + 0.45);
+                bell.stop(t0 + 0.45);
+            });
+
+            melodySparkle = 1;
+            audioPulse = Math.min(1, audioPulse + 0.45);
+        }
+
+        function createFreshTrackBus() {
+            const bus = audioCtx.createGain();
+            bus.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            bus.gain.linearRampToValueAtTime(1.0, audioCtx.currentTime + 0.35);
+            bus.connect(masterGain);
+            return bus;
+        }
+
+        function stopAllTracks() {
+            clearTimeout(scheduleTimeout);
+            clearInterval(stepInterval);
+            scheduleTimeout = null;
+            stepInterval = null;
+
+            if (trackCleanup) {
+                const cleanup = trackCleanup;
+                trackCleanup = null;
+                setTimeout(cleanup, 350);
+            }
+
+            if (trackGain && audioCtx) {
+                const fadingBus = trackGain;
+                trackGain = null;
+                const now = audioCtx.currentTime;
+                fadingBus.gain.cancelScheduledValues(now);
+                fadingBus.gain.setValueAtTime(Math.max(fadingBus.gain.value, 0.0001), now);
+                fadingBus.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+                setTimeout(() => {
+                    try { fadingBus.disconnect(); } catch (_) {}
+                }, 350);
+            }
+
+            if (!customAudio.paused) {
+                customAudio.pause();
+            }
+        }
+
+        // --- Track 1: Minecraft / C418 Inspired Ambient Engine ---
+        const trebleNotes = [196.00, 246.94, 293.66, 369.99, 440.00, 523.25, 659.25, 783.99];
+        const bassNotes = [98.00, 110.00, 130.81, 146.83];
+
+        function playC418Tone(bus, freq, time, duration, isTreble = true) {
+            if (!audioCtx || !bus) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gainNode.gain.setValueAtTime(0, time);
+            if (isTreble) {
+                gainNode.gain.linearRampToValueAtTime(0.032, time + 0.8);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+                melodySparkle = Math.min(1, melodySparkle + 0.75);
+            } else {
+                gainNode.gain.linearRampToValueAtTime(0.045, time + 1.5);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration + 2);
+                audioPulse = Math.min(1, audioPulse + 0.7);
+            }
+            osc.connect(gainNode);
+            gainNode.connect(bus);
+            osc.start(time);
+            osc.stop(time + duration + 2);
+        }
+
+        function startAmbientEngine() {
+            ensureAudioContext();
+            const bus = createFreshTrackBus();
+            trackGain = bus;
+
+            function loop() {
+                if (!isPlaying || currentTrack !== 'ambient' || trackGain !== bus) return;
+                const now = audioCtx.currentTime;
+                if (Math.random() > 0.25) {
+                    const note = trebleNotes[Math.floor(Math.random() * trebleNotes.length)];
+                    playC418Tone(bus, note, now, 5 + Math.random() * 4, true);
+                }
+                if (Math.random() > 0.75) {
+                    const bass = bassNotes[Math.floor(Math.random() * bassNotes.length)];
+                    playC418Tone(bus, bass, now, 8, false);
+                }
+                scheduleTimeout = setTimeout(loop, 2500 + Math.random() * 3500);
+            }
+            loop();
+        }
+
+        // --- Track 2: "In Motion" (kdj_77 Inspired Chillhop / Lo-Fi Ambient) ---
+        const motionProgression = [
+            { bass: 87.31,  chord: [220.00, 261.63, 329.63, 392.00] }, // Fmaj9
+            { bass: 98.00,  chord: [246.94, 293.66, 329.63, 440.00] }, // G6
+            { bass: 82.41,  chord: [196.00, 246.94, 293.66, 369.99] }, // Em7
+            { bass: 110.00, chord: [261.63, 329.63, 392.00, 493.88] }  // Am9
+        ];
+        const motionMelody = [523.25, 587.33, 659.25, 783.99, 880.00];
+
+        function startInMotionEngine() {
+            ensureAudioContext();
+            const bus = createFreshTrackBus();
+            trackGain = bus;
+
+            const delayNode = audioCtx.createDelay(1.0);
+            delayNode.delayTime.value = 0.385;
+            const delayFeedback = audioCtx.createGain();
+            delayFeedback.gain.value = 0.28;
+            const delayFilter = audioCtx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 1600;
+
+            delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(delayNode);
+            delayFilter.connect(bus);
+
+            const vinyl = audioCtx.createBufferSource();
+            vinyl.buffer = noiseBuffer;
+            vinyl.loop = true;
+            const vinylFilter = audioCtx.createBiquadFilter();
+            vinylFilter.type = 'bandpass';
+            vinylFilter.frequency.value = 1800;
+            vinylFilter.Q.value = 0.7;
+            const vinylGain = audioCtx.createGain();
+            vinylGain.gain.value = 0.014;
+            vinyl.connect(vinylFilter);
+            vinylFilter.connect(vinylGain);
+            vinylGain.connect(bus);
+            vinyl.start();
+
+            trackCleanup = () => {
+                try { vinyl.stop(); } catch (_) {}
+                try { delayFeedback.gain.value = 0; } catch (_) {}
+                try { delayNode.disconnect(); delayFilter.disconnect(); delayFeedback.disconnect(); } catch (_) {}
+            };
+
+            const stepDuration = 60 / 78 / 4; // 78 BPM 16th note
+            let nextStepTime = audioCtx.currentTime + 0.06;
+            let stepIndex = 0;
+
+            function playLofiChord(notes, time, duration) {
+                notes.forEach((freq, i) => {
+                    const oscA = audioCtx.createOscillator();
+                    const oscB = audioCtx.createOscillator();
+                    const filter = audioCtx.createBiquadFilter();
+                    const gain = audioCtx.createGain();
+
+                    oscA.type = 'triangle';
+                    oscB.type = 'sine';
+                    oscA.frequency.value = freq;
+                    oscB.frequency.value = freq * 1.0025;
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(750, time);
+                    filter.frequency.linearRampToValueAtTime(1250, time + 0.15);
+                    filter.frequency.exponentialRampToValueAtTime(620, time + duration);
+
+                    const noteTime = time + i * 0.018;
+                    gain.gain.setValueAtTime(0.0001, noteTime);
+                    gain.gain.linearRampToValueAtTime(0.022, noteTime + 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, noteTime + duration);
+
+                    oscA.connect(filter);
+                    oscB.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(bus);
+                    gain.connect(delayNode);
+
+                    oscA.start(noteTime);
+                    oscB.start(noteTime);
+                    oscA.stop(noteTime + duration + 0.05);
+                    oscB.stop(noteTime + duration + 0.05);
+                });
+            }
+
+            function playSubBass(freq, time, duration) {
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                filter.type = 'lowpass';
+                filter.frequency.value = 230;
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(0.095, time + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                osc.start(time);
+                osc.stop(time + duration + 0.05);
+            }
+
+            function playKick(time) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(112, time);
+                osc.frequency.exponentialRampToValueAtTime(42, time + 0.11);
+
+                gain.gain.setValueAtTime(0.14, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+
+                osc.connect(gain);
+                gain.connect(bus);
+                osc.start(time);
+                osc.stop(time + 0.26);
+                audioPulse = Math.min(1, audioPulse + 0.75);
+            }
+
+            function playSnare(time) {
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1350;
+                filter.Q.value = 1.1;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.045, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                noise.start(time);
+                noise.stop(time + 0.14);
+            }
+
+            function playHat(time, accent) {
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 6200;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(accent ? 0.022 : 0.011, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                noise.start(time);
+                noise.stop(time + 0.055);
+            }
+
+            function playBellPluck(freq, time) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(0.024, time + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.6);
+
+                osc.connect(gain);
+                gain.connect(bus);
+                gain.connect(delayNode);
+                osc.start(time);
+                osc.stop(time + 1.7);
+                melodySparkle = Math.min(1, melodySparkle + 0.7);
+            }
+
+            function scheduleStep(step, time) {
+                const barIndex = Math.floor(step / 16) % motionProgression.length;
+                const stepInBar = step % 16;
+                const harmonic = motionProgression[barIndex];
+
+                if (stepInBar === 0) {
+                    playLofiChord(harmonic.chord, time, stepDuration * 15.5);
+                    playSubBass(harmonic.bass, time, stepDuration * 8);
+                } else if (stepInBar === 10) {
+                    playSubBass(harmonic.bass * 1.5, time, stepDuration * 5);
+                }
+
+                if (stepInBar === 0 || stepInBar === 10 || (stepInBar === 7 && Math.random() > 0.45)) {
+                    playKick(time);
+                }
+                if (stepInBar === 4 || stepInBar === 12) {
+                    playSnare(time);
+                }
+                if (stepInBar % 2 === 0) {
+                    playHat(time, stepInBar % 4 === 0);
+                }
+
+                if ((stepInBar === 2 || stepInBar === 6 || stepInBar === 14) && Math.random() > 0.42) {
+                    const note = motionMelody[Math.floor(Math.random() * motionMelody.length)];
+                    playBellPluck(note, time);
+                }
+            }
+
+            stepInterval = setInterval(() => {
+                if (!isPlaying || currentTrack !== 'in-motion' || trackGain !== bus) return;
+                while (nextStepTime < audioCtx.currentTime + 0.16) {
+                    const swing = (stepIndex % 2 === 1) ? 0.016 : 0;
+                    scheduleStep(stepIndex, nextStepTime + swing);
+                    nextStepTime += stepDuration;
+                    stepIndex++;
+                }
+            }, 50);
+        }
+
+        // --- Track 3: Fountain Sanctuary (Pure Water Droplets, Ocean Swell & Soft Chimes) ---
+        function startFountainSanctuary() {
+            ensureAudioContext();
+            const bus = createFreshTrackBus();
+            trackGain = bus;
+
+            const padNotes = [130.81, 196.00, 246.94, 329.63]; // Warm Cmaj7 drone shimmer
+            const dropletScale = [523.25, 587.33, 659.25, 783.99, 987.77, 1046.50];
+            const padOscs = [];
+
+            padNotes.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gNode = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = f;
+                gNode.gain.value = idx === 0 ? 0.024 : 0.012;
+                osc.connect(gNode);
+                gNode.connect(bus);
+                osc.start();
+                padOscs.push(osc);
+            });
+
+            trackCleanup = () => {
+                padOscs.forEach(o => { try { o.stop(); } catch (_) {} });
+            };
+
+            function dropLoop() {
+                if (!isPlaying || currentTrack !== 'fountain' || trackGain !== bus) return;
+                const now = audioCtx.currentTime;
+                const freq = dropletScale[Math.floor(Math.random() * dropletScale.length)];
+                const osc = audioCtx.createOscillator();
+                const gNode = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq * 0.82, now);
+                osc.frequency.exponentialRampToValueAtTime(freq, now + 0.055);
+                gNode.gain.setValueAtTime(0.0001, now);
+                gNode.gain.linearRampToValueAtTime(0.032, now + 0.02);
+                gNode.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+                osc.connect(gNode);
+                gNode.connect(bus);
+                osc.start(now);
+                osc.stop(now + 1.6);
+
+                melodySparkle = Math.min(1, melodySparkle + 0.8);
+                audioPulse = Math.min(1, audioPulse + 0.35);
+
+                const g = getFountainGeometry();
+                spawnBubble(g.cx + (Math.random() - 0.5) * g.basinW * 0.7, g.basinTopY + 10, g.px);
+
+                scheduleTimeout = setTimeout(dropLoop, 900 + Math.random() * 1800);
+            }
+            dropLoop();
+        }
+
+        // --- Track 4: "Present Tense" (Radiohead — Jonny, Thom & Roland CR-78 Bossa Nova) ---
+        const presentTenseProgression = [
+            { bass: 98.00,  chord: [196.00, 233.08, 293.66, 349.23] }, // Gm7
+            { bass: 130.81, chord: [261.63, 311.13, 392.00, 466.16] }, // Cm7
+            { bass: 98.00,  chord: [196.00, 233.08, 293.66, 349.23] }, // Gm7
+            { bass: 130.81, chord: [261.63, 311.13, 392.00, 466.16] }, // Cm7
+            { bass: 77.78,  chord: [155.56, 196.00, 233.08, 293.66] }, // Ebmaj7
+            { bass: 146.83, chord: [293.66, 349.23, 440.00, 523.25] }, // Dm7
+            { bass: 98.00,  chord: [196.00, 233.08, 293.66, 349.23] }, // Gm7
+            { bass: 87.31,  chord: [174.61, 220.00, 293.66, 392.00] }  // F6
+        ];
+        const jonnyEchoNotes = [392.00, 440.00, 466.16, 587.33, 698.46];
+
+        function startPresentTenseEngine() {
+            ensureAudioContext();
+            const bus = createFreshTrackBus();
+            trackGain = bus;
+
+            const stepDuration = 60 / 92 / 4; // 92 BPM 16th note
+            // Jonny Greenwood style dotted-eighth tape delay
+            const delayNode = audioCtx.createDelay(1.0);
+            delayNode.delayTime.value = stepDuration * 3;
+            const delayFeedback = audioCtx.createGain();
+            delayFeedback.gain.value = 0.36;
+            const delayFilter = audioCtx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 2100;
+
+            delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(delayNode);
+            delayFilter.connect(bus);
+
+            trackCleanup = () => {
+                try { delayFeedback.gain.value = 0; } catch (_) {}
+                try { delayNode.disconnect(); delayFilter.disconnect(); delayFeedback.disconnect(); } catch (_) {}
+            };
+
+            function playAcousticPluck(freq, time, duration, volume = 0.042, toDelay = false) {
+                const osc = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc2.type = 'sawtooth';
+                osc.frequency.value = freq;
+                osc2.frequency.value = freq;
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(2200, time);
+                filter.frequency.exponentialRampToValueAtTime(540, time + Math.min(duration, 0.55));
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(volume, time + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+                const sawTrim = audioCtx.createGain();
+                sawTrim.gain.value = 0.28;
+
+                osc.connect(filter);
+                osc2.connect(sawTrim);
+                sawTrim.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                if (toDelay) gain.connect(delayNode);
+
+                osc.start(time);
+                osc2.start(time);
+                osc.stop(time + duration + 0.04);
+                osc2.stop(time + duration + 0.04);
+            }
+
+            function playCR78Kick(time) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(92, time);
+                osc.frequency.exponentialRampToValueAtTime(44, time + 0.085);
+
+                gain.gain.setValueAtTime(0.14, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+
+                osc.connect(gain);
+                gain.connect(bus);
+                osc.start(time);
+                osc.stop(time + 0.18);
+                audioPulse = Math.min(1, audioPulse + 0.65);
+            }
+
+            function playCR78Clave(time, accent = false) {
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc2.type = 'sine';
+                osc1.frequency.value = 1480;
+                osc2.frequency.value = 990;
+
+                gain.gain.setValueAtTime(accent ? 0.042 : 0.028, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.036);
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(bus);
+                osc1.start(time);
+                osc2.start(time);
+                osc1.stop(time + 0.045);
+                osc2.stop(time + 0.045);
+            }
+
+            function playCR78Maraca(time, accent = false) {
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 7600;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(accent ? 0.024 : 0.011, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.026);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                noise.start(time);
+                noise.stop(time + 0.032);
+            }
+
+            function playCR78Bongo(time, high = true) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(high ? 370 : 285, time);
+                osc.frequency.exponentialRampToValueAtTime(high ? 300 : 230, time + 0.06);
+
+                gain.gain.setValueAtTime(0.04, time);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+
+                osc.connect(gain);
+                gain.connect(bus);
+                osc.start(time);
+                osc.stop(time + 0.1);
+            }
+
+            let nextStepTime = audioCtx.currentTime + 0.06;
+            let stepIndex = 0;
+
+            function scheduleStep(step, time) {
+                const barIndex = Math.floor(step / 16) % presentTenseProgression.length;
+                const stepInBar = step % 16;
+                const h = presentTenseProgression[barIndex];
+
+                // Roland CR-78 Bossa Nova pattern
+                if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 14) {
+                    playCR78Kick(time);
+                }
+                if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 10 || stepInBar === 12) {
+                    playCR78Clave(time, stepInBar === 0 || stepInBar === 10);
+                }
+                if (stepInBar === 11 || stepInBar === 15) {
+                    playCR78Bongo(time, stepInBar === 11);
+                }
+                playCR78Maraca(time, stepInBar % 4 === 0);
+
+                // Thom's acoustic bossa fingerpicking
+                if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10) {
+                    playAcousticPluck(h.bass, time, stepDuration * 6, 0.075, false);
+                }
+                if (stepInBar === 2 || stepInBar === 8 || stepInBar === 14) {
+                    playAcousticPluck(h.chord[0], time, stepDuration * 4, 0.036, false);
+                    playAcousticPluck(h.chord[1], time + 0.015, stepDuration * 4, 0.032, false);
+                }
+                if (stepInBar === 4 || stepInBar === 12) {
+                    playAcousticPluck(h.chord[2], time, stepDuration * 4.5, 0.034, false);
+                    playAcousticPluck(h.chord[3], time + 0.014, stepDuration * 4.5, 0.03, false);
+                }
+
+                // Jonny's dotted-eighth delayed guitar shimmer
+                if ((stepInBar === 1 || stepInBar === 7 || stepInBar === 13) && Math.random() > 0.32) {
+                    const note = jonnyEchoNotes[Math.floor(Math.random() * jonnyEchoNotes.length)];
+                    playAcousticPluck(note, time, stepDuration * 5, 0.024, true);
+                    melodySparkle = Math.min(1, melodySparkle + 0.65);
+                }
+            }
+
+            stepInterval = setInterval(() => {
+                if (!isPlaying || currentTrack !== 'present-tense' || trackGain !== bus) return;
+                while (nextStepTime < audioCtx.currentTime + 0.16) {
+                    scheduleStep(stepIndex, nextStepTime);
+                    nextStepTime += stepDuration;
+                    stepIndex++;
+                }
+            }, 45);
+        }
+
+        // --- Track 5: "我想你" (Ivana Wong Style — Chamber Pop / Expressive Piano & Strings) ---
+        const woXiangNiProgression = [
+            { bass: 103.83, chord: [207.65, 261.63, 311.13, 392.00] }, // Abmaj7
+            { bass: 87.31,  chord: [174.61, 207.65, 261.63, 392.00] }, // Fm9
+            { bass: 138.59, chord: [174.61, 207.65, 261.63, 311.13] }, // Dbmaj9
+            { bass: 155.56, chord: [196.00, 233.08, 261.63, 311.13] }, // Eb6
+            { bass: 130.81, chord: [196.00, 233.08, 311.13, 392.00] }, // Cm7
+            { bass: 87.31,  chord: [174.61, 207.65, 261.63, 392.00] }, // Fm9
+            { bass: 116.54, chord: [174.61, 207.65, 277.18, 349.23] }, // Bbm7
+            { bass: 77.78,  chord: [207.65, 233.08, 277.18, 349.23] }  // Eb9sus4
+        ];
+        const celestaMotif = [830.61, 932.33, 1046.50, 1244.51, 698.46, 783.99];
+
+        function startWoXiangNiEngine() {
+            ensureAudioContext();
+            const bus = createFreshTrackBus();
+            trackGain = bus;
+
+            // Lush chamber reverb-style dual delay
+            const delayA = audioCtx.createDelay(1.0);
+            const delayB = audioCtx.createDelay(1.0);
+            delayA.delayTime.value = 0.43;
+            delayB.delayTime.value = 0.31;
+            const fbA = audioCtx.createGain();
+            const fbB = audioCtx.createGain();
+            fbA.gain.value = 0.34;
+            fbB.gain.value = 0.30;
+            const chamberFilter = audioCtx.createBiquadFilter();
+            chamberFilter.type = 'lowpass';
+            chamberFilter.frequency.value = 1900;
+
+            delayA.connect(chamberFilter);
+            delayB.connect(chamberFilter);
+            chamberFilter.connect(fbA);
+            chamberFilter.connect(fbB);
+            fbA.connect(delayB);
+            fbB.connect(delayA);
+            chamberFilter.connect(bus);
+
+            trackCleanup = () => {
+                try { fbA.gain.value = 0; fbB.gain.value = 0; } catch (_) {}
+                try {
+                    delayA.disconnect(); delayB.disconnect();
+                    fbA.disconnect(); fbB.disconnect(); chamberFilter.disconnect();
+                } catch (_) {}
+            };
+
+            function playPianoNote(freq, time, duration, volume = 0.036, toChamber = true) {
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                osc1.frequency.value = freq;
+                osc2.frequency.value = freq * 2; // subtle second-harmonic bloom
+
+                const harmTrim = audioCtx.createGain();
+                harmTrim.gain.value = 0.22;
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1900, time);
+                filter.frequency.exponentialRampToValueAtTime(520, time + Math.min(duration, 1.4));
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(volume, time + 0.018);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+                osc1.connect(filter);
+                osc2.connect(harmTrim);
+                harmTrim.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                if (toChamber) gain.connect(delayA);
+
+                osc1.start(time);
+                osc2.start(time);
+                osc1.stop(time + duration + 0.05);
+                osc2.stop(time + duration + 0.05);
+            }
+
+            function playCelloSwell(freq, time, duration) {
+                const oscA = audioCtx.createOscillator();
+                const oscB = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                oscA.type = 'sawtooth';
+                oscB.type = 'triangle';
+                oscA.frequency.value = freq;
+                oscB.frequency.value = freq * 1.003;
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(340, time);
+                filter.frequency.linearRampToValueAtTime(620, time + duration * 0.45);
+                filter.frequency.linearRampToValueAtTime(360, time + duration);
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(0.036, time + duration * 0.35);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+                oscA.connect(filter);
+                oscB.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                gain.connect(delayB);
+
+                oscA.start(time);
+                oscB.start(time);
+                oscA.stop(time + duration + 0.05);
+                oscB.stop(time + duration + 0.05);
+            }
+
+            function playCelestaSpark(freq, time) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(0.018, time + 0.014);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.8);
+
+                osc.connect(gain);
+                gain.connect(bus);
+                gain.connect(delayA);
+                osc.start(time);
+                osc.stop(time + 1.9);
+                melodySparkle = Math.min(1, melodySparkle + 0.75);
+            }
+
+            function playSoftBrush(time) {
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 2600;
+                filter.Q.value = 0.8;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.linearRampToValueAtTime(0.016, time + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(bus);
+                noise.start(time);
+                noise.stop(time + 0.16);
+            }
+
+            const stepDuration = 60 / 68 / 4; // 68 BPM intimate ballad 16th note
+            let nextStepTime = audioCtx.currentTime + 0.06;
+            let stepIndex = 0;
+
+            function scheduleStep(step, time) {
+                const barIndex = Math.floor(step / 16) % woXiangNiProgression.length;
+                const stepInBar = step % 16;
+                const h = woXiangNiProgression[barIndex];
+
+                // Cello swell & left-hand root on beat 1
+                if (stepInBar === 0) {
+                    playCelloSwell(h.bass, time, stepDuration * 15.5);
+                    playPianoNote(h.bass, time, stepDuration * 14, 0.052, false);
+                    audioPulse = Math.min(1, audioPulse + 0.55);
+                }
+
+                // Expressive rolling piano arpeggio across the bar
+                if (stepInBar === 2) playPianoNote(h.chord[0], time, stepDuration * 8, 0.030);
+                if (stepInBar === 4) playPianoNote(h.chord[1], time, stepDuration * 8, 0.032);
+                if (stepInBar === 6) playPianoNote(h.chord[2], time, stepDuration * 8, 0.034);
+                if (stepInBar === 8) {
+                    playPianoNote(h.chord[3], time, stepDuration * 8, 0.036);
+                    playSoftBrush(time);
+                }
+                if (stepInBar === 11) playPianoNote(h.chord[1], time, stepDuration * 5, 0.024);
+                if (stepInBar === 13) playPianoNote(h.chord[2], time, stepDuration * 5, 0.026);
+
+                // Delicate music-box / celesta shimmer
+                if ((stepInBar === 0 || stepInBar === 10 || stepInBar === 14) && Math.random() > 0.35) {
+                    const note = celestaMotif[Math.floor(Math.random() * celestaMotif.length)];
+                    playCelestaSpark(note, time);
+                }
+            }
+
+            stepInterval = setInterval(() => {
+                if (!isPlaying || currentTrack !== 'wo-xiang-ni' || trackGain !== bus) return;
+                while (nextStepTime < audioCtx.currentTime + 0.18) {
+                    const rubato = Math.sin(stepIndex * 0.2) * 0.008;
+                    scheduleStep(stepIndex, nextStepTime + rubato);
+                    nextStepTime += stepDuration;
+                    stepIndex++;
+                }
+            }, 50);
+        }
+
+        function startCurrentTrack() {
+            stopAllTracks();
+            if (waterEnabled) startWaterBed();
+            else stopWaterBed();
+
+            if (currentTrack === 'ambient') {
+                startAmbientEngine();
+            } else if (currentTrack === 'in-motion') {
+                startInMotionEngine();
+            } else if (currentTrack === 'present-tense') {
+                startPresentTenseEngine();
+            } else if (currentTrack === 'wo-xiang-ni') {
+                startWoXiangNiEngine();
+            } else if (currentTrack === 'fountain') {
+                startFountainSanctuary();
+            } else if (currentTrack === 'custom') {
+                if (!hasCustomFile) {
+                    audioFileInput.click();
+                    return;
+                }
+                ensureAudioContext();
+                if (!customSourceConnected) {
+                    const src = audioCtx.createMediaElementSource(customAudio);
+                    waterAnalyser = audioCtx.createAnalyser();
+                    waterAnalyser.fftSize = 64;
+                    analyserData = new Uint8Array(waterAnalyser.frequencyBinCount);
+                    src.connect(waterAnalyser);
+                    waterAnalyser.connect(masterGain);
+                    customSourceConnected = true;
+                }
+                customAudio.play().catch(() => {});
+            }
+        }
+
+        function setPlayingState(playing) {
+            isPlaying = playing;
+            audioBtn.textContent = playing ? "⏸️ Pause" : "🔈 Play";
+            if (playing) {
+                startCurrentTrack();
+            } else {
+                stopAllTracks();
+                stopWaterBed();
+            }
+        }
+
+        audioBtn.addEventListener('click', () => {
+            if (currentTrack === 'custom' && !hasCustomFile) {
+                audioFileInput.click();
+                return;
+            }
+            setPlayingState(!isPlaying);
+        });
+
+        waterBtn.addEventListener('click', () => {
+            waterEnabled = !waterEnabled;
+            waterBtn.classList.toggle('active', waterEnabled);
+            waterBtn.textContent = waterEnabled ? "💧 Water On" : "💧 Water Off";
+            if (isPlaying) {
+                if (waterEnabled) startWaterBed();
+                else stopWaterBed();
+            }
+        });
+
+        musicSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            if (selected === 'custom') {
+                if (!hasCustomFile) {
+                    musicSelect.value = currentTrack;
+                    audioFileInput.click();
+                    return;
+                }
+                previousTrack = currentTrack;
+                currentTrack = 'custom';
+                changeFileBtn.classList.add('visible');
+            } else {
+                previousTrack = currentTrack;
+                currentTrack = selected;
+                changeFileBtn.classList.remove('visible');
+            }
+            if (isPlaying) {
+                startCurrentTrack();
+            }
+        });
+
+        changeFileBtn.addEventListener('click', () => {
+            audioFileInput.click();
+        });
+
+        audioFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) {
+                if (!hasCustomFile) {
+                    currentTrack = previousTrack;
+                    musicSelect.value = previousTrack;
+                    changeFileBtn.classList.remove('visible');
+                }
+                return;
+            }
+            if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
+            customObjectUrl = URL.createObjectURL(file);
+            customAudio.src = customObjectUrl;
+            hasCustomFile = true;
+
+            const shortName = file.name.replace(/\.[^/.]+$/, '').slice(0, 22);
+            customOption.textContent = `Custom: ${shortName}`;
+            currentTrack = 'custom';
+            musicSelect.value = 'custom';
+            changeFileBtn.classList.add('visible');
+
+            setPlayingState(true);
+        });
+
+        function enhancePoetryText() {
+            document.querySelectorAll('.poem-layout').forEach((el) => {
+                const text = el.textContent;
+                const bodyDiv = document.createElement('div');
+                bodyDiv.className = 'poem-body';
+
+                const lines = text.split('\n');
+                let wordIdx = 0;
+
+                lines.forEach((line, lineIdx) => {
+                    const phraseSpan = document.createElement('span');
+                    phraseSpan.className = 'poem-phrase';
+
+                    const tokens = line.split(/(\s+)/);
+                    tokens.forEach((tok) => {
+                        if (!tok) return;
+                        if (/^\s+$/.test(tok)) {
+                            phraseSpan.appendChild(document.createTextNode(tok));
+                        } else {
+                            const wSpan = document.createElement('span');
+                            wSpan.className = 'luminous-word';
+                            wSpan.dataset.idx = wordIdx++;
+                            wSpan.textContent = tok;
+                            phraseSpan.appendChild(wSpan);
+                        }
+                    });
+
+                    bodyDiv.appendChild(phraseSpan);
+                    if (lineIdx < lines.length - 1) {
+                        bodyDiv.appendChild(document.createTextNode('\n'));
+                    }
+                });
+
+                el.textContent = '';
+                el.appendChild(bodyDiv);
+            });
+        }
+
+        let lastHoveredWord = null;
+        book.addEventListener('mouseover', (e) => {
+            const wordEl = e.target.closest('.luminous-word');
+            if (!wordEl || wordEl === lastHoveredWord) return;
+            lastHoveredWord = wordEl;
+            const idx = parseInt(wordEl.dataset.idx || '0', 10);
+            playStarlightTwinkle(idx);
+
+            const rect = wordEl.getBoundingClientRect();
+            if (rect.width) {
+                spawnBubble(rect.left + rect.width / 2, rect.top, 3);
+            }
+        });
+        book.addEventListener('mouseleave', () => {
+            lastHoveredWord = null;
+        });
+        book.addEventListener('click', (e) => {
+            const wordEl = e.target.closest('.luminous-word');
+            if (!wordEl) return;
+            wordEl.classList.add('lit');
+            setTimeout(() => wordEl.classList.remove('lit'), 420);
+            playRewardChime(true);
+
+            const rect = wordEl.getBoundingClientRect();
+            if (rect.width) {
+                spawnSpray(rect.left + rect.width / 2, rect.top, 5, true);
+            }
+        });
+
+        enhancePoetryText();
+        resizeCanvas();
+        updatePage(false);
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
